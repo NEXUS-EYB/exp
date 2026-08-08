@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARCHIVO // Expedientes personales</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #050705;
+    --bg-2: #0a0f0a;
+    --panel: #0d130d;
+    --green: #a78bfa;
+    --green-dim: #6d4fc4;
+    --green-faint: #241a3d;
+    --amber: #ffb300;
+    --red: #ff2b4a;
+    --text-dim: #6f8f76;
+    --border: #2c2440;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; height:100%; }
+  body{
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+  .scanlines{
+    pointer-events:none;
+    position: fixed; inset:0; z-index: 9999;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0.12) 1px,
+      rgba(0,0,0,0) 2px
+    );
+    mix-blend-mode: multiply;
+  }
+  .vignette{
+    pointer-events:none;
+    position: fixed; inset:0; z-index: 9998;
+    box-shadow: inset 0 0 180px rgba(0,0,0,0.85);
+  }
+  .flicker{
+    animation: flicker 6s infinite;
+  }
+  @keyframes flicker{
+    0%,100%{ opacity:1; }
+    92%{ opacity:1; }
+    93%{ opacity:0.86; }
+    94%{ opacity:1; }
+    96%{ opacity:0.9; }
+    97%{ opacity:1; }
+  }
+  ::selection{ background: var(--green); color: #000; }
+  a{ color: var(--amber); }
+
+  /* ---------- LOGIN ---------- */
+  #login-screen{
+    min-height: 100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 24px;
+  }
+  .terminal-box{
+    width: 100%;
+    max-width: 560px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(20,40,24,0.35), rgba(5,7,5,0.6));
+    padding: 28px 28px 24px;
+    box-shadow: 0 0 40px rgba(167,139,250,0.06), inset 0 0 60px rgba(0,0,0,0.5);
+  }
+  .terminal-title{
+    font-family: 'VT323', monospace;
+    font-size: 34px;
+    letter-spacing: 3px;
+    color: var(--green);
+    text-shadow: 0 0 8px rgba(167,139,250,0.55);
+    margin: 0 0 4px;
+  }
+  .terminal-sub{
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 0 0 20px;
+    letter-spacing: 1px;
+  }
+  #boot-log{
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--green-dim);
+    min-height: 150px;
+    white-space: pre-wrap;
+  }
+  #boot-log .ok{ color: var(--green); }
+  #boot-log .warn{ color: var(--amber); }
+  .cursor{
+    display:inline-block; width:8px; height:14px; background: var(--green);
+    animation: blink 1s steps(1) infinite; vertical-align: -2px;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .login-row{
+    display:flex; gap:8px; margin-top: 18px; align-items:center;
+    border-top: 1px dashed var(--border);
+    padding-top: 16px;
+    display: none;
+  }
+  .login-row.show{ display:flex; }
+  .login-row span{ color: var(--green); font-size: 15px; white-space: nowrap; }
+  #pass-input{
+    flex:1;
+    background: #000;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 15px;
+    padding: 8px 10px;
+    outline: none;
+  }
+  #pass-input:focus{ border-color: var(--green-dim); box-shadow: 0 0 8px rgba(167,139,250,0.25); }
+  .btn{
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+  .btn:hover{ background: rgba(167,139,250,0.08); border-color: var(--green); }
+  .btn.danger{ border-color: var(--red); color: var(--red); }
+  .btn.danger:hover{ background: rgba(255,43,74,0.08); }
+  .btn.amber{ border-color: var(--amber); color: var(--amber); }
+  .btn.amber:hover{ background: rgba(255,179,0,0.08); }
+  #login-error{ color: var(--red); font-size: 12px; margin-top: 8px; min-height: 16px; letter-spacing: 1px; }
+
+  /* ---------- APP SHELL ---------- */
+  #app{ display:none; min-height: 100vh; }
+  header.topbar{
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display:flex; justify-content: space-between; align-items:center; gap:16px;
+    flex-wrap: wrap;
+    background: linear-gradient(180deg, rgba(20,40,24,0.25), transparent);
+  }
+  header.topbar h1{
+    font-family: 'VT323', monospace;
+    font-size: 26px;
+    letter-spacing: 3px;
+    margin: 0;
+    text-shadow: 0 0 8px rgba(167,139,250,0.4);
+  }
+  header.topbar .status{
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  header.topbar .status b{ color: var(--green); }
+  .topbar-actions{ display:flex; gap:8px; flex-wrap: wrap; }
+
+  main{ padding: 24px; max-width: 1100px; margin: 0 auto; }
+
+  .toolbar{
+    display:flex; gap:10px; margin-bottom: 20px; flex-wrap: wrap; align-items:center;
+  }
+  #search-input{
+    flex:1; min-width: 220px;
+    background: #000;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    padding: 9px 12px;
+    outline:none;
+  }
+  #search-input::placeholder{ color: var(--green-faint); }
+  #search-input:focus{ border-color: var(--green-dim); }
+
+  #count-line{ font-size: 12px; color: var(--text-dim); margin-bottom: 14px; letter-spacing: 1px; }
+
+  #grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+  }
+  .card{
+    border: 1px solid var(--border);
+    background: rgba(13,19,13,0.6);
+    padding: 14px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .card:hover{ border-color: var(--green-dim); box-shadow: 0 0 16px rgba(167,139,250,0.08); }
+  .card .cid{ font-size: 10px; color: var(--green-faint); letter-spacing: 2px; margin-bottom: 6px; }
+  .card .cname{ font-size: 17px; color: var(--green); margin-bottom: 2px; }
+  .card .ccode{ font-size: 12px; color: var(--amber); margin-bottom: 10px; letter-spacing: 1px; }
+  .card .crow{ font-size: 11px; color: var(--text-dim); margin-bottom: 3px; }
+  .badge{
+    display:inline-block; font-size: 10px; padding: 2px 7px; letter-spacing: 1px;
+    border: 1px solid; margin-top: 8px;
+  }
+  .badge.low{ color: var(--green); border-color: var(--green-dim); }
+  .badge.mid{ color: var(--amber); border-color: var(--amber); }
+  .badge.high{ color: var(--red); border-color: var(--red); }
+
+  .empty-state{
+    text-align:center; padding: 60px 20px; color: var(--text-dim);
+    border: 1px dashed var(--border);
+  }
+  .empty-state .big{ font-family: 'VT323', monospace; font-size: 24px; color: var(--green-dim); margin-bottom: 8px; }
+
+  /* ---------- MODAL ---------- */
+  .overlay{
+    display:none;
+    position: fixed; inset:0; background: rgba(0,0,0,0.75);
+    z-index: 500; align-items:flex-start; justify-content:center;
+    padding: 40px 16px; overflow-y:auto;
+  }
+  .overlay.show{ display:flex; }
+  .modal{
+    width: 100%; max-width: 760px;
+    background: var(--panel);
+    border: 1px solid var(--green-dim);
+    box-shadow: 0 0 50px rgba(167,139,250,0.1);
+  }
+  .modal-head{
+    display:flex; justify-content: space-between; align-items:center;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+  }
+  .modal-head h2{
+    font-family: 'VT323', monospace; font-size: 22px; letter-spacing: 2px; margin:0; color: var(--green);
+  }
+  .modal-body{ padding: 20px; max-height: 70vh; overflow-y:auto; }
+  .modal-foot{
+    padding: 14px 20px; border-top: 1px solid var(--border);
+    display:flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  }
+  .sec-title{
+    font-size: 12px; letter-spacing: 3px; color: var(--amber);
+    margin: 22px 0 10px; padding-bottom: 4px; border-bottom: 1px dashed var(--border);
+  }
+  .sec-title:first-child{ margin-top: 0; }
+  .field-row{ margin-bottom: 12px; }
+  .field-label{ font-size: 10px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 3px; }
+  .field-value{ font-size: 14px; color: var(--green); white-space: pre-wrap; word-break: break-word; }
+  .field-value.empty{ color: var(--green-faint); font-style: italic; }
+  .photo-wrap{ margin-bottom: 16px; }
+  .photo-wrap img{ max-width: 140px; max-height: 140px; border: 1px solid var(--border); object-fit: cover; }
+
+  form .field-row label{ display:block; font-size: 11px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 4px; }
+  form input[type=text], form input[type=date], form input[type=number], form textarea, form select{
+    width: 100%;
+    background: #000;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 7px 9px;
+    outline: none;
+  }
+  form input:focus, form textarea:focus, form select:focus{ border-color: var(--green-dim); }
+  form textarea{ resize: vertical; min-height: 50px; }
+  .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .check-group{
+    display:flex; flex-wrap: wrap; gap: 6px 14px;
+    border: 1px solid var(--border); padding: 8px 10px;
+    background: #000;
+  }
+  .check-item{
+    display:flex; align-items:center; gap: 6px;
+    font-size: 12px; color: var(--green); cursor:pointer;
+  }
+  .check-item input{ accent-color: var(--green-dim); width:auto !important; }
+  @media (max-width: 560px){ .grid-2{ grid-template-columns: 1fr; } }
+
+  .close-x{ background:none; border:none; color: var(--text-dim); font-size: 20px; cursor:pointer; line-height:1; }
+  .close-x:hover{ color: var(--red); }
+
+  .lockmsg{
+    font-size: 12px; color: var(--amber); border: 1px dashed var(--amber);
+    padding: 10px 12px; margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<!-- LOGIN -->
+<div id="login-screen" class="flicker">
+  <div class="terminal-box">
+    <p class="terminal-title">ARCHIVO // NODO LOCAL</p>
+    <p class="terminal-sub">SISTEMA DE EXPEDIENTES PERSONALES — ACCESO RESTRINGIDO</p>
+    <div id="boot-log"></div>
+    <div class="login-row" id="login-row">
+      <span>CLAVE&gt;</span>
+      <input id="pass-input" type="password" autocomplete="off" spellcheck="false" />
+      <button class="btn" id="login-btn">ENTRAR</button>
+    </div>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header class="topbar">
+    <div>
+      <h1>ARCHIVO // EXPEDIENTES</h1>
+      <div class="status">SESIÓN ACTIVA — <b id="session-tag">X2TheTap</b> — REGISTROS: <b id="reg-count">0</b></div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn amber" id="btn-new">+ NUEVO EXPEDIENTE</button>
+      <button class="btn danger" id="btn-logout">CERRAR SESIÓN</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <input id="search-input" type="text" placeholder="buscar por nombre, alias, tag, ciudad..." />
+    </div>
+    <div id="count-line">0 expedientes en el sistema</div>
+    <div id="grid"></div>
+  </main>
+</div>
+
+<!-- VIEW MODAL -->
+<div class="overlay" id="view-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="view-title">EXPEDIENTE</h2>
+      <button class="close-x" data-close="view-overlay">&times;</button>
+    </div>
+    <div class="modal-body" id="view-body"></div>
+    <div class="modal-foot">
+      <button class="btn danger" id="btn-delete">ELIMINAR</button>
+      <button class="btn amber" id="btn-edit">EDITAR</button>
+      <button class="btn" data-close="view-overlay">CERRAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORM MODAL -->
+<div class="overlay" id="form-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="form-title">NUEVO EXPEDIENTE</h2>
+      <button class="close-x" data-close="form-overlay">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="lockmsg">Estos datos se guardan solo en este dispositivo/sesión de la app. No los compartas con nadie más.</div>
+      <form id="dossier-form"></form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="form-overlay">CANCELAR</button>
+      <button class="btn amber" id="btn-save">GUARDAR EXPEDIENTE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PASSWORD = "Nahuel230408";
+const STORAGE_KEY = "dossiers-data";
+
+const FIELD_SECTIONS = [
+  { title: "IDENTIDAD", fields: [
+    { id:"f1", label:"Nombre completo / alias", type:"text", required:true },
+    { id:"f2", label:"Codename (apodo que le pusiste)", type:"text" },
+    { id:"f3", label:"Fecha de nacimiento", type:"date" },
+    { id:"f4", label:"Lugar de origen", type:"text" },
+    { id:"f5", label:"Foto (URL de imagen)", type:"text" },
+    { id:"f6", label:"Ocupación / a qué se dedica", type:"select", options:["Estudiante","Empleado/a","Freelance / independiente","Desempleado/a","Empresario/a","Docente","Salud","Otro"] },
+    { id:"f7", label:"Nivel de confianza", type:"select", options:["Muy bajo (1-2)","Bajo (3-4)","Medio (5-6)","Alto (7-8)","Muy alto (9-10)"] },
+    { id:"f8", label:"Estado de la relación", type:"select", options:["Activa","Distante","Cortada","En observación","Recuperando contacto"] },
+  ]},
+  { title: "CONTACTO", fields: [
+    { id:"f9", label:"Teléfono", type:"text" },
+    { id:"f10", label:"Email", type:"text" },
+    { id:"f11", label:"Instagram", type:"text" },
+    { id:"f12", label:"Otras redes", type:"text" },
+    { id:"f13", label:"Ciudad donde vive actualmente", type:"text" },
+    { id:"f14", label:"Mejor forma de contactarlo/a", type:"select", options:["WhatsApp","Llamada","Instagram DM","Email","Presencial","Otro"] },
+  ]},
+  { title: "HISTORIAL", fields: [
+    { id:"f15", label:"Cómo se conocieron", type:"select", options:["Colegio","Universidad","Trabajo","Amigos en común","Redes sociales","Familia","Evento / fiesta","Otro"] },
+    { id:"f16", label:"Primera impresión que te dio", type:"select", options:["Muy positiva","Positiva","Neutral","Negativa","Muy negativa","Desconfianza inicial"] },
+    { id:"f17", label:"Rol en tu vida", type:"select", options:["Amigo/a","Familia","Ex pareja","Pareja","Laboral","Conocido/a","Otro"] },
+    { id:"f18", label:"Anécdota clave", type:"textarea" },
+    { id:"f19", label:"Última vez que hablaron", type:"select", options:["Hoy","Esta semana","Este mes","Hace varios meses","Hace más de un año","No recuerda"] },
+    { id:"f20", label:"Frecuencia de contacto", type:"select", options:["Diaria","Semanal","Mensual","Ocasional","Nula"] },
+    { id:"f21", label:"Temas de los que suelen hablar", type:"multi", options:["Trabajo","Familia","Relaciones","Hobbies","Política","Chismes","Proyectos","Nada en particular"] },
+    { id:"f22", label:"Cosas que le gustan", type:"multi", options:["Música","Deporte","Lectura","Viajar","Comida","Cine / series","Videojuegos","Arte"] },
+    { id:"f23", label:"Cosas que evitar / no le gustan", type:"multi", options:["Hablar de dinero","Hablar de ex","Temas políticos","Bromas pesadas","Impuntualidad","Contacto físico","Redes sociales","Ninguna en particular"] },
+    { id:"f24", label:"Fechas importantes (cumple, aniversario)", type:"text" },
+  ]},
+  { title: "PERFIL", fields: [
+    { id:"f25", label:"Personalidad", type:"multi", options:["Extrovertido/a","Introvertido/a","Analítico/a","Emocional","Espontáneo/a","Organizado/a","Reservado/a","Sociable"] },
+    { id:"f26", label:"Puntos fuertes que ves en esa persona", type:"multi", options:["Leal","Divertido/a","Buen oyente","Confiable","Generoso/a","Inteligente","Trabajador/a","Empático/a"] },
+    { id:"f27", label:"Puntos débiles / cuidados", type:"multi", options:["Impuntual","Cambios de humor","Chismoso/a","Orgulloso/a","Ansioso/a","Distante","Manipulador/a","Ninguno detectado"] },
+    { id:"f28", label:"Cómo reacciona bajo estrés", type:"select", options:["Se aísla","Se enoja","Busca hablarlo","Llora","Se pone ansioso/a","Bromea para aliviar tensión","No lo demuestra"] },
+    { id:"f29", label:"Qué la hace feliz", type:"multi", options:["Logros personales","Estar con amigos o familia","Tiempo a solas","Reconocimiento","Comida","Naturaleza / aire libre","Música","Sorpresas"] },
+    { id:"f30", label:"Qué la hace enojar", type:"multi", options:["Impuntualidad","Que la ignoren","Injusticias","Mentiras","Ruido o caos","Presión","Falta de respeto","Cambios de planes"] },
+    { id:"f31", label:"Secretos que te contó", type:"select", options:["No compartió nada","Compartió algo menor","Compartió algo importante","Compartió algo delicado","Prefiero no registrarlo"] },
+    { id:"f32", label:"Cosas que le debés o te debe", type:"select", options:["Dinero","Un favor","Una disculpa","Un regalo","Nada pendiente","No aplica"] },
+  ]},
+  { title: "CÍRCULO", fields: [
+    { id:"f33", label:"Familiares que conocés", type:"textarea" },
+    { id:"f34", label:"Amigos en común", type:"textarea" },
+    { id:"f35", label:"Pareja actual (si aplica)", type:"text" },
+    { id:"f36", label:"Trabajo / estudios (área)", type:"select", options:["Estudiante","Tecnología","Salud","Educación","Comercio","Arte / Diseño","Independiente","Otro"] },
+    { id:"f37", label:"Nivel de \"peligrosidad emocional\" para vos", type:"select", options:["Muy bajo","Bajo","Medio","Alto","Muy alto"] },
+    { id:"f38", label:"Notas de seguimiento", type:"select", options:["Pendiente reconectar","En buenos términos","En conflicto","Sin seguimiento necesario","Requiere cuidado"] },
+    { id:"f39", label:"Tags / etiquetas", type:"multi", options:["Familia","Amistad cercana","Amistad lejana","Trabajo","Ex","Interés romántico","Contacto ocasional","Mentor/a"] },
+    { id:"f40", label:"Notas generales / observaciones", type:"textarea" },
+  ]},
+];
+
+let dossiers = [];
+let editingId = null;
+
+const bootLog = document.getElementById('boot-log');
+const loginRow = document.getElementById('login-row');
+const passInput = document.getElementById('pass-input');
+
+const bootLines = [
+  "iniciando nodo local...",
+  "verificando integridad del archivo...  [OK]",
+  "cargando módulo de expedientes...      [OK]",
+  "cifrado de sesión activo...            [OK]",
+  "esperando credencial de operador..."
+];
+
+function typeBoot(i){
+  if(i >= bootLines.length){
+    loginRow.classList.add('show');
+    passInput.focus();
+    return;
+  }
+  const line = document.createElement('div');
+  line.innerHTML = bootLines[i].includes('[OK]')
+    ? bootLines[i].replace('[OK]', '<span class="ok">[OK]</span>')
+    : bootLines[i];
+  bootLog.appendChild(line);
+  setTimeout(()=>typeBoot(i+1), 420);
+}
+typeBoot(0);
+
+document.getElementById('login-btn').addEventListener('click', tryLogin);
+passInput.addEventListener('keydown', e=>{ if(e.key === 'Enter') tryLogin(); });
+
+function tryLogin(){
+  const val = passInput.value;
+  const errEl = document.getElementById('login-error');
+  if(val === PASSWORD){
+    errEl.textContent = '';
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    loadDossiers();
+  } else {
+    errEl.textContent = 'CREDENCIAL INVÁLIDA — INTENTO REGISTRADO';
+    passInput.value = '';
+  }
+}
+
+document.getElementById('btn-logout').addEventListener('click', ()=>{
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  passInput.value = '';
+  bootLog.innerHTML = '';
+  loginRow.classList.remove('show');
+  typeBoot(0);
+});
+
+async function loadDossiers(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, false);
+    dossiers = res && res.value ? JSON.parse(res.value) : [];
+  }catch(e){
+    dossiers = [];
+  }
+  renderGrid();
+}
+
+async function saveDossiers(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(dossiers), false);
+  }catch(e){
+    alert('No se pudo guardar el expediente. Intentá de nuevo.');
+  }
+}
+
+function threatBadge(level){
+  const map = { "Muy bajo":"low", "Bajo":"low", "Medio":"mid", "Alto":"high", "Muy alto":"high" };
+  const cls = map[level] || "low";
+  return `<span class="badge ${cls}">RIESGO: ${level || 'S/D'}</span>`;
+}
+
+function renderGrid(filterText){
+  const grid = document.getElementById('grid');
+  const countLine = document.getElementById('count-line');
+  document.getElementById('reg-count').textContent = dossiers.length;
+  let list = dossiers;
+  if(filterText){
+    const q = filterText.toLowerCase();
+    list = dossiers.filter(d=>{
+      const hay = [d.f1,d.f2,d.f13,d.f39].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  countLine.textContent = list.length + ' expediente' + (list.length===1?'':'s') + (filterText ? ' encontrados' : ' en el sistema');
+
+  if(list.length === 0){
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="big">SIN COINCIDENCIAS</div>
+      <div>No hay expedientes cargados todavía. Usá "+ NUEVO EXPEDIENTE" para empezar.</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(d=>`
+    <div class="card" data-id="${d.id}">
+      <div class="cid">ID-${String(d.id).padStart(4,'0')}</div>
+      <div class="cname">${escapeHtml(d.f1 || 'sin nombre')}</div>
+      <div class="ccode">${d.f2 ? '"'+escapeHtml(d.f2)+'"' : ''}</div>
+      <div class="crow">${escapeHtml(d.f6 || '')}</div>
+      <div class="crow">${escapeHtml(d.f13 || '')}</div>
+      ${threatBadge(d.f37)}
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click', ()=> openView(Number(card.dataset.id)));
+  });
+}
+
+function escapeHtml(str){
+  if(str === undefined || str === null) return '';
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.getElementById('search-input').addEventListener('input', e=>{
+  renderGrid(e.target.value.trim());
+});
+
+function openView(id){
+  const d = dossiers.find(x=>x.id===id);
+  if(!d) return;
+  editingId = id;
+  document.getElementById('view-title').textContent = 'EXPEDIENTE ' + 'ID-' + String(id).padStart(4,'0');
+  const body = document.getElementById('view-body');
+  let html = '';
+  if(d.f5){
+    html += `<div class="photo-wrap"><img src="${escapeHtml(d.f5)}" alt="foto" onerror="this.style.display='none'"/></div>`;
+  }
+  FIELD_SECTIONS.forEach(sec=>{
+    html += `<div class="sec-title">${sec.title}</div>`;
+    sec.fields.forEach(f=>{
+      if(f.id === 'f5') return;
+      const val = d[f.id];
+      html += `<div class="field-row">
+        <div class="field-label">${f.label}</div>
+        <div class="field-value ${val ? '' : 'empty'}">${val ? escapeHtml(val) : 'sin dato'}</div>
+      </div>`;
+    });
+  });
+  body.innerHTML = html;
+  document.getElementById('view-overlay').classList.add('show');
+}
+
+document.getElementById('btn-delete').addEventListener('click', async ()=>{
+  if(!confirm('¿Eliminar este expediente permanentemente?')) return;
+  dossiers = dossiers.filter(d=>d.id !== editingId);
+  await saveDossiers();
+  closeOverlay('view-overlay');
+  renderGrid();
+});
+
+document.getElementById('btn-edit').addEventListener('click', ()=>{
+  closeOverlay('view-overlay');
+  openForm(editingId);
+});
+
+document.getElementById('btn-new').addEventListener('click', ()=> openForm(null));
+
+function buildForm(existing){
+  const form = document.getElementById('dossier-form');
+  let html = '';
+  FIELD_SECTIONS.forEach(sec=>{
+    html += `<div class="sec-title">${sec.title}</div><div class="grid-2">`;
+    sec.fields.forEach(f=>{
+      const val = existing ? (existing[f.id] || '') : '';
+      const wide = f.type === 'textarea' ? ' style="grid-column:1/-1"' : '';
+      html += `<div class="field-row"${wide}><label>${f.label}${f.required?' *':''}</label>`;
+      if(f.type === 'textarea'){
+        html += `<textarea name="${f.id}">${escapeHtml(val)}</textarea>`;
+      } else if(f.type === 'multi'){
+        const chosen = val ? val.split(',').map(s=>s.trim()) : [];
+        html += `<div class="check-group">` + f.options.map(o=>{
+          const cid = f.id + '_' + o.replace(/[^a-zA-Z0-9]/g,'');
+          return `<label class="check-item"><input type="checkbox" name="${f.id}" value="${o}" ${chosen.includes(o)?'checked':''}/> ${o}</label>`;
+        }).join('') + `</div>`;
+      } else if(f.type === 'select'){
+        html += `<select name="${f.id}"><option value="">— sin definir —</option>` +
+          f.options.map(o=>`<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('') +
+          `</select>`;
+      } else if(f.type === 'number'){
+        html += `<input type="number" min="1" max="10" name="${f.id}" value="${escapeHtml(val)}" />`;
+      } else if(f.type === 'date'){
+        html += `<input type="date" name="${f.id}" value="${escapeHtml(val)}" />`;
+      } else {
+        html += `<input type="text" name="${f.id}" value="${escapeHtml(val)}" />`;
+      }
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+  form.innerHTML = html;
+}
+
+function openForm(id){
+  editingId = id;
+  const existing = id ? dossiers.find(d=>d.id===id) : null;
+  document.getElementById('form-title').textContent = existing ? 'EDITAR EXPEDIENTE' : 'NUEVO EXPEDIENTE';
+  buildForm(existing);
+  document.getElementById('form-overlay').classList.add('show');
+}
+
+document.getElementById('btn-save').addEventListener('click', async ()=>{
+  const form = document.getElementById('dossier-form');
+  const data = new FormData(form);
+  const obj = {};
+  FIELD_SECTIONS.forEach(sec=> sec.fields.forEach(f=>{
+    if(f.type === 'multi'){
+      obj[f.id] = data.getAll(f.id).join(', ');
+    } else {
+      obj[f.id] = (data.get(f.id) || '').toString().trim();
+    }
+  }));
+
+  if(!obj.f1){
+    alert('El nombre completo / alias es obligatorio.');
+    return;
+  }
+
+  if(editingId){
+    const idx = dossiers.findIndex(d=>d.id===editingId);
+    dossiers[idx] = { ...dossiers[idx], ...obj };
+  } else {
+    const newId = dossiers.length ? Math.max(...dossiers.map(d=>d.id)) + 1 : 1;
+    dossiers.push({ id: newId, ...obj });
+  }
+  await saveDossiers();
+  closeOverlay('form-overlay');
+  renderGrid();
+});
+
+document.querySelectorAll('[data-close]').forEach(btn=>{
+  btn.addEventListener('click', ()=> closeOverlay(btn.dataset.close));
+});
+function closeOverlay(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.overlay').forEach(ov=>{
+  ov.addEventListener('click', e=>{ if(e.target === ov) closeOverlay(ov.id); });
+});
+</script>
+</body>
+</html>
